@@ -4,7 +4,7 @@
 
 | 工具 | 文件 | 当前版本 |
 |---|---|---|
-| 利润测算 | `profit-calculator/index.html` | 1.5.10 |
+| 利润测算 | `profit-calculator/index.html` | 1.5.11 |
 | 运营利润测算 | `amz-ops-calculator/index.html` | 1.1.1 |
 
 ## 使用

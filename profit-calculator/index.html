@@ -1,5 +1,5 @@
 <title>利润测算台</title>
-<meta name="pc-app-version" content="1.5.10">
+<meta name="pc-app-version" content="1.5.11">
 <meta name="pc-data-schema" content="1">
 <script>
 (()=>{let theme=null;try{const v=localStorage.getItem("pc_theme");if(v==="dark"||v==="light")theme=v;}catch(e){}if(theme)document.documentElement.dataset.theme=theme;})();
@@ -60,6 +60,19 @@ p.lead{color:var(--muted);margin:0 0 16px;max-width:70ch}
 .btn.ghost{background:transparent}
 .btn.sm{padding:3px 8px;font-size:12px}
 .btn.danger{color:var(--neg)}
+.sku{display:inline-block;margin-top:2px;padding:0 5px;border-radius:4px;font-size:11px;font-family:var(--f-num);color:var(--muted);background:var(--surface2);border:1px solid var(--line);white-space:nowrap}
+#histTable table{width:100%;table-layout:fixed}
+#histTable td{vertical-align:top;padding-top:10px;padding-bottom:10px}
+#histTable .hv input{width:100%;box-sizing:border-box}
+#histTable .hmeta{margin-top:4px;line-height:1.5}
+#histTable .hprods{line-height:1.7;white-space:normal}
+#histTable .hprods details{border:0;padding:0;margin:0;background:none;box-shadow:none}
+#histTable .hprods details summary{cursor:pointer;color:var(--accent);font-size:12px;display:inline}
+#histTable .hact{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+#histTable .hact .main{display:flex;gap:6px;flex-wrap:wrap}
+#histTable .hact .more{display:flex;gap:2px;flex-wrap:wrap}
+#histTable .hact .more .btn{border-color:transparent;background:transparent;color:var(--muted)}
+#histTable .hact .more .btn.danger{color:var(--neg)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
 label.f input,label.f select{font-size:14px}
@@ -443,7 +456,7 @@ body.has-toc #pageToc{display:block;position:fixed;z-index:6;left:max(12px,env(s
   <div class="row" style="margin-bottom:10px">
     <label class="f" style="flex-direction:row;align-items:center;gap:6px">看<select id="libMetric"></select></label>
     <label class="f" style="flex-direction:row;align-items:center;gap:6px">状态<select id="libStatus"><option value="">全部</option><option>在售</option><option>开发中</option><option>停产</option></select></label>
-    <input id="libSearch" placeholder="搜索品名 / 系列 / 颜色" style="width:200px" aria-label="搜索产品库">
+    <input id="libSearch" placeholder="搜索品名 / SKU / 系列 / 颜色" style="width:200px" aria-label="搜索产品库">
     <span style="flex:1"></span>
     <button class="btn" id="btnLibFromProj">把当前测算的产品存入产品库</button>
     <button class="btn primary" id="btnLibToProj" disabled>选中的加入当前测算</button>
@@ -602,6 +615,8 @@ function sampleProducts(){ return SAMPLE.map(s=>({id:uid(),name:s.name,desc:s.de
 function load(k){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):null; }catch(e){ return null; } }
 function save(){ try{ localStorage.setItem("pc_params",JSON.stringify(P)); localStorage.setItem("pc_products",JSON.stringify(products)); }catch(e){} try{ renderSaveBar(); }catch(e){ /* history not set up yet during boot */ } }
 function uid(){ return Math.random().toString(36).slice(2,9); }
+/* SKU shown under a product name wherever products are listed (empty when no SKU yet). */
+function skuTag(p,sep="<br>"){ const v=String((p&&p.sku)||"").trim(); return v?`${sep}<span class="sku" title="SKU">${esc(v)}</span>`:""; }
 function num(v){ if(v===null||v===undefined||v==="") return NaN; if(typeof v==="number") return v; const s=String(v).replace(/[,，\s$¥￥]/g,"").replace(/[^\d.\-]/g,""); return s===""?NaN:parseFloat(s); }
 function nz(v){ const n=num(v); return isFinite(n)?n:0; }
 function esc(s){ return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
@@ -956,7 +971,7 @@ function renderS2(){
       if(gi===0&&[g.l,g.w,g.h,g.kg].some(v=>!(nz(v)>0))) issues.push(`${p.name}：包裹尺寸或毛重不完整`);
       const pc= nz(g.l)*nz(g.w)*nz(g.h)/1e6;
       const head = gi? "" : `
-        <td rowspan="${n}"><div class="namecell">${imgBox(p.img,`data-imgp="${pi}"`)}<div><input class="wide" data-p="${pi}" data-k="name" value="${esc(p.name)}"><br><input class="wide" data-p="${pi}" data-k="key" value="${esc(p.key||"")}" placeholder="对比键：${esc(autoKey(p.name))}" title="对比键：报价库里对齐不同工厂同一规格用，例如 30寸 落地式" style="margin-top:4px;font-size:12px"></div></div></td>
+        <td rowspan="${n}"><div class="namecell">${imgBox(p.img,`data-imgp="${pi}"`)}<div><input class="wide" data-p="${pi}" data-k="name" value="${esc(p.name)}"><br><input class="wide" data-p="${pi}" data-k="sku" value="${esc(p.sku||"")}" placeholder="SKU（有就填）" aria-label="SKU" title="SKU：有了就填上，测算表、产品库、历史库和导出的 Excel 都会显示" style="margin-top:4px;font-size:12px"><br><input class="wide" data-p="${pi}" data-k="key" value="${esc(p.key||"")}" placeholder="对比键：${esc(autoKey(p.name))}" title="对比键：报价库里对齐不同工厂同一规格用，例如 30寸 落地式" style="margin-top:4px;font-size:12px"></div></div></td>
         <td rowspan="${n}"><textarea data-p="${pi}" data-k="desc">${esc(p.desc)}</textarea></td>
         <td rowspan="${n}"><input data-p="${pi}" data-k="supplier" value="${esc(p.supplier)}" style="width:90px"></td>
         <td rowspan="${n}"><select data-p="${pi}" data-k="category">${catOpts(p.category)}</select></td>
@@ -1242,7 +1257,7 @@ function renderLtl(R){ const si=seaIdx(), L=ltlRows(R), top=document.getElementB
     const diff=x.parcelOk?`<td><b>${x.cheaper==="ltl"||x.parcel>x.cost?"LTL":"快递"}省 ${money(Math.abs(x.parcel-x.cost))}</b><br><span class="note">利润率差 ${pr>0?(Math.abs(fp-fl)/pr*100).toFixed(1)+" 个点":"–"}</span></td>`:`<td class="note">只能 LTL</td>`;
     const pick=`<td><div class="pick">${["ltl","parcel"].map(m=>`<label><input type="radio" name="lp${pi}" data-ltlpick="${pi}" value="${m}" ${x.use===m?"checked":""} ${m==="parcel"&&!x.parcelOk?"disabled":""}>${METH[m]}${x.best===m?' <span class="chip ok" style="padding:0 6px">推荐</span>':""}</label>`).join("")}
       <span class="note">${x.mode==="auto"?"自动（选便宜的）":`手动 · <a href="#" data-ltlauto="${pi}">恢复自动</a>`}</span></div></td>`;
-    return `<tr><td><b>${esc(p.name)}</b><br><span class="note">${esc(x.pack)} · ${f1(x.kg)} kg（${f0(x.lb)} lb）· ${x.m3.toFixed(2)} m³</span></td>${parcelCell}${ltlCell}${diff}${pick}</tr>`; };
+    return `<tr><td><b>${esc(p.name)}</b>${skuTag(p)}<br><span class="note">${esc(x.pack)} · ${f1(x.kg)} kg（${f0(x.lb)} lb）· ${x.m3.toFixed(2)} m³</span></td>${parcelCell}${ltlCell}${diff}${pick}</tr>`; };
   const body=groups.map(g=>`<tr class="szh"><td colspan="5">${g?esc(g)+" 寸":"未填尺寸"}</td></tr>`+L.filter(({p})=>sz(p)===g).map(row).join("")).join("");
   document.getElementById("ltlTop").innerHTML=`<table class="lc"><thead><tr><th>产品</th><th>快递（正常 FBM 尾程）</th><th>LTL ${hi("ltl")}</th><th>差额</th><th>采用</th></tr></thead><tbody>${body}</tbody></table>`;
   document.getElementById("ltlTopNote").textContent=`${L.length} 个整装产品：${nL} 个走 LTL，${nP} 个走快递${nMan?`；${nMan} 个是手动选择${nNotBest?`（其中 ${nNotBest} 个不是最便宜的）`:""}`:"；都按自动（便宜的）"}。`;
@@ -1262,7 +1277,7 @@ function renderS4(){
   document.querySelectorAll(".seaName").forEach(e=>e.textContent=(P.shipMode==="dom"?"国内出货":"FOB")+" · 海运方案："+P.sea[si].name);
   // cards: every visible channel for the selected sea plan
   document.getElementById("resCards").innerHTML=R.map(({p,r})=>`<div class="card">
-    <div class="t">${esc(p.name)}<span>${p.pkgs.length}包 · 采购 ${money(r.cost)}</span></div>
+    <div class="t">${esc(p.name)}${skuTag(p," ")}<span>${p.pkgs.length}包 · 采购 ${money(r.cost)}</span></div>
     <div class="mini2">${CH.map(ch=>{ const v=chanVal(r,ch,si); return `<span class="l">${esc(ch.name)}</span><span class="v ${v.ok?cls(v.profit):""}">${v.ok?money(v.profit)+" · "+pct(v.profit/v.rev):"缺价格"}</span>`; }).join("")}</div>
     ${r.warn.length?`<div>${r.warn.map(w=>`<span class="chip warn">${esc(w)}</span>`).join(" ")}</div>`:""}
   </div>`).join("");
@@ -1324,7 +1339,7 @@ function renderAll(R){
   if(!A.length&&!L.length){ document.getElementById("resAll").innerHTML=`<p class="muted" style="padding:12px">上面至少勾选一个渠道。</p>`; return; }
   const h1=A.map(a=>`<th class="grp" colspan="3">${esc(a.name)}</th>`).join("")+L.map(pl=>`<th class="grp" colspan="4">${esc(pl.name)}<br><span class="note">${esc(SHIP[P.plat[pl.k].ship]||"")}</span></th>`).join("");
   const h2=A.map(()=>`<th>售价 $</th><th>利润</th><th>利润率</th>`).join("")+L.map(pl=>`<th>促销价 $${hi("price")}${upCtl(pl.k)}</th><th>促销利润</th><th>促销利润率<br><span class="note">上架价利润率</span></th><th>保本 / 目标价${hi("target")}</th>`).join("");
-  const body=R.map(({p,r},pi)=>`<tr><td>${esc(p.name)}</td><td class="n">${f2(r.cost)}</td>`+
+  const body=R.map(({p,r},pi)=>`<tr><td>${esc(p.name)}${skuTag(p)}</td><td class="n">${f2(r.cost)}</td>`+
     A.map(a=>{ const v=r.sc[si][a.k]; return `<td class="n">${f2(r.price)}</td><td class="n ${cls(v)}">${money(v)}</td><td class="n ${cls(v)}">${pct(v/r.price)}</td>`; }).join("")+
     L.map(pl=>{ const x=r.plat[pl.k], s=x.sc[si];
       if(x.noPrice) return `<td colspan="4" class="muted">缺价格：先填 Amazon 售价或平台价</td>`;
@@ -1355,7 +1370,7 @@ function renderScen(R){
   const h2=SL.map(()=>`<th>非旺季</th><th>旺季</th><th>旺季差额</th>`).join("")+(two?`<th>非旺季</th><th>旺季</th>`:"");
   const rows=S.map(({p,n,k})=>{ const cs=SL.map(i=>{ const a=scenVal(n,id,i), b=scenVal(k,id,i); return cell(a)+cell(b)+diff(a,b); }).join("");
     const sd=two?diff(scenVal(n,id,s0),scenVal(n,id,s1))+diff(scenVal(k,id,s0),scenVal(k,id,s1)):"";
-    return `<tr><td>${esc(p.name)}</td>${cs}${sd}</tr>`; }).join("");
+    return `<tr><td>${esc(p.name)}${skuTag(p)}</td>${cs}${sd}</tr>`; }).join("");
   const tot=(which,i)=>{ let pr=0,rv=0,ok=true; S.forEach(o=>{ const v=scenVal(o[which],id,i); if(!v.ok){ ok=false; return; } pr+=qtyOf(o.p)*v.profit; rv+=qtyOf(o.p)*v.rev; }); return {ok,profit:pr,rev:rv}; };
   const foot=`<tr class="first"><td><b>按销量合计</b><br><span class="note">销量见“综合利润”</span></td>${SL.map(i=>{ const a=tot("n",i), b=tot("k",i); return cell(a)+cell(b)+diff(a,b); }).join("")}${two?diff(tot("n",s0),tot("n",s1))+diff(tot("k",s0),tot("k",s1)):""}</tr>`;
   document.getElementById("resScen").innerHTML=R.length?`<table><thead><tr><th rowspan="2">品名</th>${h1}</tr><tr>${h2}</tr></thead><tbody>${rows}${foot}</tbody></table>`:"";
@@ -1378,7 +1393,7 @@ function renderDom(R){
   const cell=(v,r,i)=>ok(v)?`<td class="n ${cls(v.profit)}">${money(v.profit)} <span class="note">${pct(v.profit/v.rev)}</span><br><span class="note">采购 ${f2(r.cost)} · ${r.dom?"头程":"海运"} ${f2(r.sc[i].sea)}</span></td>`:`<td class="muted">缺价格</td>`;
   const diff=(a,b)=>ok(a)&&ok(b)?`<td class="n ${cls(b.profit-a.profit)}"><b>${money(b.profit-a.profit)}</b></td>`:`<td></td>`;
   const h1=`<th class="grp">FOB<br><span class="note">${esc(P.sea[fi].name)}</span></th><th class="grp">国内出货<br><span class="note">${esc(P.sea[di].name)}${hasDomSea()?"":"（暂用 FOB 方案 + 国内杂费）"}</span></th><th class="grp">国内 − FOB</th>`;
-  const rows=S.map(({p,f,d})=>{ const a=scenVal(f,id,fi), b=scenVal(d,id,di); return `<tr><td>${esc(p.name)}</td>${cell(a,f,fi)+cell(b,d,di)+diff(a,b)}</tr>`; }).join("");
+  const rows=S.map(({p,f,d})=>{ const a=scenVal(f,id,fi), b=scenVal(d,id,di); return `<tr><td>${esc(p.name)}${skuTag(p)}</td>${cell(a,f,fi)+cell(b,d,di)+diff(a,b)}</tr>`; }).join("");
   const tot=(w,i)=>{ let pr=0,rv=0,good=true; S.forEach(o=>{ const v=scenVal(o[w],id,i); if(!ok(v)){ good=false; return; } pr+=qtyOf(o.p)*v.profit; rv+=qtyOf(o.p)*v.rev; }); return {ok:good,profit:pr,rev:rv}; };
   const tc=v=>v.ok?`<td class="n ${cls(v.profit)}"><b>${money(v.profit)}</b> <span class="note">${pct(v.profit/v.rev)}</span></td>`:`<td class="muted">有产品缺价格</td>`;
   const foot=`<tr class="first"><td><b>按销量合计</b><br><span class="note">销量见“综合利润”</span></td>${(()=>{ const a=tot("f",fi), b=tot("d",di); return tc(a)+tc(b)+diff(a,b); })()}</tr>`;
@@ -1392,12 +1407,12 @@ function renderDetail(R){
   const ref=B.find(b=>b); if(!ref){ document.getElementById("resSummary").innerHTML=`<p class="muted" style="padding:12px">缺价格：先填 Amazon 售价或平台价。</p>`; return; }
   const plat=id.startsWith("plat:"), labels=ref.steps.map(a=>a[0]);
   const head=`<tr><th rowspan="2">品名</th><th rowspan="2">${ref.priceLabel} $</th>${plat?`<th rowspan="2">结算价 $${hi("markup")}<br><span class="note">÷ ${esc(ref.mk)}</span></th>`:""}<th class="grp" colspan="${labels.length}">扣除项 $ ${hi("overview")}</th><th rowspan="2">利润 $</th><th rowspan="2">利润率</th></tr><tr>${labels.map(l=>{ const k=helpForLabel(l); return `<th>${esc(l)}${k?hi(k):""}</th>`; }).join("")}</tr>`;
-  const body=R.map(({p,r},pi)=>{ const b=B[pi]; if(!b) return `<tr><td>${esc(p.name)}</td><td colspan="${labels.length+(plat?5:4)}" class="muted">缺价格</td></tr>`;
+  const body=R.map(({p,r},pi)=>{ const b=B[pi]; if(!b) return `<tr><td>${esc(p.name)}${skuTag(p)}</td><td colspan="${labels.length+(plat?5:4)}" class="muted">缺价格</td></tr>`;
     const [,k]=id.split(":"), pr=plat?((p.prices&&p.prices[k])||{}):null;
     const priceCell=plat?`<td class="pc"><input type="number" step="any" data-sp="${pi}" data-k="plat" data-plat="${k}" data-pk="${b.edit}" value="${esc(pr[b.edit]??"")}" placeholder="${f2(b.price)}"> ${b.est?'<span class="chip warn" title="按 Amazon 售价 × 系数估算">估</span>':""}</td>`
       :`<td><input type="number" step="any" data-sp="${pi}" data-k="price" value="${esc(p.price)}"></td>`;
     const cells=b.steps.map((a,i)=>i===0?`<td><input type="number" step="any" data-sp="${pi}" data-k="costUSD" value="${isFinite(r.cost)?Math.round(r.cost*100)/100:""}" title="${esc(COST_CUR[p.costCur])}${p.costCur!=="USD"?"，按当前汇率/税点反算出厂价":""}"></td>`:`<td class="n">${f2(a[1])}</td>`).join("");
-    return `<tr><td>${esc(p.name)}${r.ltl&&r.ltl.on&&(id==="amz:fbm"||(id.startsWith("plat:")&&P.plat[id.split(":")[1]]&&P.plat[id.split(":")[1]].ship==="self"))?' <span class="chip warn" style="padding:0 6px">LTL</span>':""}</td>${priceCell}${plat?`<td class="n">${f2(b.settle)}</td>`:""}${cells}<td class="n ${cls(b.profit)}"><b>${money(b.profit)}</b></td><td class="n ${cls(b.profit)}">${pct(b.margin)}</td></tr>`; }).join("");
+    return `<tr><td>${esc(p.name)}${skuTag(p)}${r.ltl&&r.ltl.on&&(id==="amz:fbm"||(id.startsWith("plat:")&&P.plat[id.split(":")[1]]&&P.plat[id.split(":")[1]].ship==="self"))?' <span class="chip warn" style="padding:0 6px">LTL</span>':""}</td>${priceCell}${plat?`<td class="n">${f2(b.settle)}</td>`:""}${cells}<td class="n ${cls(b.profit)}"><b>${money(b.profit)}</b></td><td class="n ${cls(b.profit)}">${pct(b.margin)}</td></tr>`; }).join("");
   document.getElementById("resSummary").innerHTML=`<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
 document.getElementById("detailChan").addEventListener("change",e=>{ P.detailChan=e.target.value; save(); renderS4(); });
@@ -1429,7 +1444,7 @@ function mixData(R){
 function renderMix(R){
   const M=mixData(R);
   if(!M.CH.length){ document.getElementById("resMix").innerHTML=`<p class="muted" style="padding:12px">上面至少勾选一个渠道。</p>`; return; }
-  const body=R.map(({p,r},pi)=>{ const q=qtyOf(p); return `<tr><td>${esc(p.name)}</td><td><input type="number" min="0" step="any" data-qty="${pi}" value="${q}"></td><td class="n">${M.tq?pct(q/M.tq):"–"}</td>${M.CH.map(ch=>{ const v=chanVal(r,ch,M.si); const x=v.ok?q*v.profit:NaN; return `<td class="n ${cls(x)}">${v.ok?money(x):"缺价格"}</td>`; }).join("")}</tr>`; }).join("");
+  const body=R.map(({p,r},pi)=>{ const q=qtyOf(p); return `<tr><td>${esc(p.name)}${skuTag(p)}</td><td><input type="number" min="0" step="any" data-qty="${pi}" value="${q}"></td><td class="n">${M.tq?pct(q/M.tq):"–"}</td>${M.CH.map(ch=>{ const v=chanVal(r,ch,M.si); const x=v.ok?q*v.profit:NaN; return `<td class="n ${cls(x)}">${v.ok?money(x):"缺价格"}</td>`; }).join("")}</tr>`; }).join("");
   const foot=`<tr class="first"><td><b>合计利润</b></td><td class="n"><b>${f1(M.tq)}</b></td><td class="n">100%</td>${M.tot.map(t=>`<td class="n ${cls(t.profit)}"><b>${money(t.profit)}</b></td>`).join("")}</tr>
     <tr><td colspan="3" style="text-align:right">合计销售额 <span class="note">（平台为结算价）</span></td>${M.tot.map(t=>`<td class="n">${f2(t.rev)}</td>`).join("")}</tr>
     <tr><td colspan="3" style="text-align:right"><b>综合利润率</b></td>${M.tot.map(t=>`<td class="n ${cls(t.profit)}"><b>${t.rev?pct(t.profit/t.rev):"–"}</b></td>`).join("")}</tr>`;
@@ -1484,7 +1499,7 @@ async function buildFormulaWorkbook(opt={}){
     const fedex=selfShip||handShip||isCg;   // needs inches / billing weight / exception type
     const L=[], col=(key,head,o={})=>L.push(Object.assign({key,head},o)), C={};
     // ---------- columns ----------
-    col("img","图片",{g:"prod",lv:"p",w:9}); col("name","品名",{g:"prod",lv:"p",w:22,in:1}); col("pid","产品#",{g:"prod",lv:"k",w:5,note:"同一产品的几个包裹用同一个编号"}); col("pkgNo","包裹",{g:"prod",lv:"k",w:5});
+    col("img","图片",{g:"prod",lv:"p",w:9}); col("name","品名",{g:"prod",lv:"p",w:22,in:1}); col("sku","SKU",{g:"prod",lv:"p",w:12,in:1}); col("pid","产品#",{g:"prod",lv:"k",w:5,note:"同一产品的几个包裹用同一个编号"}); col("pkgNo","包裹",{g:"prod",lv:"k",w:5});
     col("pack","包装",{g:"prod",lv:"p",w:7,in:1,dv:'"整装,整包,分包"',note:"整装：海运按整装装柜率；整包 / 分包：按整包装柜率（右侧设置）"});
     col("mode","出货方式",{g:"prod",lv:"p",w:8,in:1,dv:'"FOB,国内"',note:"FOB：FOB 出厂价 + FOB 海运；国内：国内出货价扣退税 + 国内头程（右侧设置）"});
     if(amz){ col("cat","品类",{g:"prod",lv:"p",w:7,in:1,dv:'"家具,汽配,工业机械,农机花园,其他"',note:"家具按佣金阶梯；其他品类按非家具佣金率"}); col("crate","非家具佣金率",{g:"prod",lv:"p",w:8,in:1,fmt:"pct"}); }
@@ -1610,7 +1625,7 @@ async function buildFormulaWorkbook(opt={}){
           set("fba",fv(`ROUND((IF(${S.fbaPeak}=1,INDEX(${FBAT.col("peak")},${TI}),INDEX(${FBAT.col("base")},${TI}))+MAX(0,ROUNDUP(${a("fw")}-INDEX(${FBAT.col("from")},${TI}),0))*INDEX(${FBAT.col("per")},${TI}))*(1+${S.fbaFuel})+IF(AND(${a("fw")}<=150,OR(${a("fl")}>${S.osLen},${a("flg")}>${S.osLG})),IF(${a("fw")}<=50,${S.os50},IF(${a("fw")}<=70,${S.os70},${S.os150})),0),2)`,x.fba)); }
         if(gi===0){
           /* ---- product fields (first package row) ---- */
-          set("name",p.name); set("pack",L0.pack); set("mode",r.dom?"国内":"FOB");
+          set("name",p.name); set("sku",String(p.sku||"").trim()||null); set("pack",L0.pack); set("mode",r.dom?"国内":"FOB");
           if(amz){ set("cat",p.category||"家具"); const cr=P.commission[p.category]; set("crate",p.category==="家具"?null:(isFinite(num(cr))?num(cr):nz(P.commission["其他"]))/100); set("price",nz(p.price)); }
           if(selfShip||handShip) set("peak",p.peak==="旺季"?"旺季":"非旺季");
           set("fob",num(p.cost)||null); set("cur",CUR[p.costCur]||"USD"); set("rmb",num(p.costRmb)||null); set("adj",nz(p.adj));
@@ -1691,12 +1706,12 @@ async function exportVersionXlsx(it,btn){
 
 document.getElementById("btnExport").addEventListener("click",()=>{
   const R=products.map(p=>({p,r:calcProduct(p)})); const wb=XLSX.utils.book_new(); const r2=v=>isFinite(v)?Math.round(v*100)/100:"";
-  const sumHead=["品名","材质/描述","供应商","品类","FBM旺季","包裹数","售价$","出厂价","出厂价币种","税点","成本调整$","采购成本$","采购占比","推广$","汇损$","佣金$","退款$","FBM尾程方式","FBM尾程合计$(含燃油/LTL)","CG尾程合计$","FBA费合计$"];
+  const sumHead=["品名","SKU","材质/描述","供应商","品类","FBM旺季","包裹数","售价$","出厂价","出厂价币种","税点","成本调整$","采购成本$","采购占比","推广$","汇损$","佣金$","退款$","FBM尾程方式","FBM尾程合计$(含燃油/LTL)","CG尾程合计$","FBA费合计$"];
   const XL=seaList(P.shipMode); XL.forEach(i=>{ const s=P.sea[i]; sumHead.push(`[${s.name}]海运费$`,`[${s.name}]FBM利润$`,`[${s.name}]FBM利润率`,`[${s.name}]CG利润$`,`[${s.name}]CG利润率`,`[${s.name}]FBA利润$`,`[${s.name}]FBA利润率`); });
   sumHead.push("提示");
-  const sum=[sumHead,...R.map(({p,r})=>[p.name,p.desc,p.supplier,p.category,p.peak,p.pkgs.length,r2(r.price),nz(p.cost),COST_CUR[p.costCur],taxNote(p),nz(p.adj),r2(r.cost),r.price?Math.round(r.cost/r.price*1000)/1000:"",r2(r.promo),r2(r.fx),r2(r.comm),r2(r.refund),r.ltl.on?`LTL（${r.ltl.fromQuote?"报价":"估算"}）`:"快递",r2(r.fbmShip),r2(r.cgShip),r2(r.fbaShip),
+  const sum=[sumHead,...R.map(({p,r})=>[p.name,p.sku||"",p.desc,p.supplier,p.category,p.peak,p.pkgs.length,r2(r.price),nz(p.cost),COST_CUR[p.costCur],taxNote(p),nz(p.adj),r2(r.cost),r.price?Math.round(r.cost/r.price*1000)/1000:"",r2(r.promo),r2(r.fx),r2(r.comm),r2(r.refund),r.ltl.on?`LTL（${r.ltl.fromQuote?"报价":"估算"}）`:"快递",r2(r.fbmShip),r2(r.cgShip),r2(r.fbaShip),
     ...XL.map(i=>r.sc[i]).flatMap(s=>[r2(s.sea),r2(s.fbm),r.price?Math.round(s.fbm/r.price*1000)/1000:"",r2(s.cg),r.price?Math.round(s.cg/r.price*1000)/1000:"",r2(s.fba),r.price?Math.round(s.fba/r.price*1000)/1000:""]),r.warn.join("；")])];
-  const ws1=aoaSheet(sum); ws1["!cols"]=sumHead.map((h,i)=>({wch:i<2?22:12}));
+  const ws1=aoaSheet(sum); ws1["!cols"]=sumHead.map((h,i)=>({wch:i===0||i===2?22:i===1?14:12}));
   const D=detailRows(R); const ws2=aoaSheet([D.head,...D.rows.map(r=>r.map(v=>typeof v==="number"?Math.round(v*10000)/10000:v))]); ws2["!cols"]=D.head.map(()=>({wch:12}));
   const par=[["参数","值"],["汇率 RMB/USD",P.rate],["推广 %",P.promo],["汇损 %",P.fxLoss],["退款 %",P.refund],["采购税点 %（仅 RMB 含税价适用，FOB 不适用）",P.tax],["FBM住宅附加费",P.residential?"计入":"不计入"],["FBM尾程燃油附加费 %（尾程派送+订单处理+异常+住宅 合计后再加）",P.fbm.fuel],
     ["家具佣金阈值 $",P.commission.threshold],["家具 ≤阈值 %",P.commission.furnLow],["家具 >阈值部分 %",P.commission.furnHigh],["汽配 %",P.commission.汽配],["工业机械 %",P.commission.工业机械],["农机花园 %",P.commission.农机花园],["其他 %",P.commission.其他],
@@ -2025,7 +2040,7 @@ function renderSaveBar(){
     :`<span>还没存进历史库</span><span class="note">（改动已自动保存在本浏览器）</span>
       <input data-sv="name" placeholder="版本名称（可不填）" style="width:200px" aria-label="版本名称"><button class="btn primary" data-sv="new">保存为新版本</button>`;
   document.querySelectorAll("#saveBar4,#saveBar5").forEach(el=>el.innerHTML=html); }
-const snapshot=()=>({count:products.length,names:products.map(p=>p.name).slice(0,20),products:clone(products),params:clone(P)});
+const snapshot=()=>({count:products.length,names:products.map(p=>p.name).slice(0,20),skus:products.map(p=>String(p.sku||"").trim()).slice(0,20),products:clone(products),params:clone(P)});
 async function histSaveCur(){ const c=getCur(); if(!c) return; const now=Date.now();
   if(await histUpdate(c.id,Object.assign({savedAtMs:now,savedAt:new Date(now).toISOString()},snapshot()))){ setCur({id:c.id,name:c.name,sig:sigOf()}); toast("已保存到："+c.name); } }
 document.addEventListener("click",async e=>{ const b=e.target.closest("[data-sv]"); if(!b||b.tagName!=="BUTTON") return;
@@ -2064,13 +2079,16 @@ function renderS5(){
   document.getElementById("histMsg").innerHTML= hist.err?`<p class="msg">历史库暂时连不上，刷新页面后再试。</p>`: hist.slow?`<p class="msg">历史库响应较慢，下面的列表可能不是最新的。</p>`:"";
   if(hist.mode==="pending"||hist.loading){ document.getElementById("histTable").innerHTML=`<p class="muted" style="padding:12px">正在读取历史库…</p>`; return; }
   if(!hist.items.length){ document.getElementById("histTable").innerHTML=`<p class="muted" style="padding:12px 16px">还没有保存过版本。在“利润测算表”或上面点“保存”，当前的产品和参数就会存成第一个版本。</p>`; return; }
-  document.getElementById("histTable").innerHTML=`<table><thead><tr><th>名称（可改）</th><th>保存时间</th><th>产品数</th><th>包含产品</th><th>汇率</th><th>操作</th></tr></thead><tbody>${hist.items.map(it=>`<tr>
-    <td><input class="wide" style="width:240px" data-hname="${esc(it.id)}" value="${esc(it.name)}">${(getCur()||{}).id===it.id?' <span class="chip ok">当前</span>':""}</td>
-    <td class="n">${fmtTime(it.savedAtMs)}${it.renamedAtMs?`<br><span class="note">改名 ${fmtTime(it.renamedAtMs).slice(5,16)}</span>`:""}</td>
-    <td class="c">${esc(it.count)}</td>
-    <td style="max-width:320px;white-space:normal" class="note">${esc((it.names||[]).join("、"))}</td>
-    <td class="n">${esc(it.params&&it.params.rate)}</td>
-    <td class="c" style="white-space:nowrap"><button class="btn sm" data-hact="open" data-id="${esc(it.id)}">打开</button> <button class="btn sm" data-hact="overwrite" data-id="${esc(it.id)}" title="把当前测算存进这个版本，并把它设为当前版本">用当前覆盖</button> <button class="btn sm primary" data-hact="xlsx" data-id="${esc(it.id)}" title="把这个版本导出成带公式的利润 Excel：一个渠道一张表，尺寸、成本、售价、比例都能改，利润自动重算">导出利润Excel</button> <button class="btn sm" data-hact="json" data-id="${esc(it.id)}">导出.json</button> <button class="btn sm danger" data-hact="del" data-id="${esc(it.id)}">删除</button></td>
+  const prodList=it=>{ const ps=Array.isArray(it.products)&&it.products.length?it.products:(it.names||[]).map((n,i)=>({name:n,sku:(it.skus||[])[i]}));
+    const li=p=>`<span style="white-space:nowrap">${esc(p.name)}</span>${skuTag(p," ")}`, SHOW=3;
+    const head=ps.slice(0,SHOW).map(li).join("<br>"), rest=ps.slice(SHOW);
+    return head+(rest.length?`<details><summary>展开其余 ${rest.length} 款</summary>${rest.map(li).join("<br>")}</details>`:""); };
+  document.getElementById("histTable").innerHTML=`<table><colgroup><col style="width:30%"><col><col style="width:230px"></colgroup><thead><tr><th>版本（名称可改）</th><th>包含产品</th><th>操作</th></tr></thead><tbody>${hist.items.map(it=>`<tr>
+    <td class="hv"><input class="wide" data-hname="${esc(it.id)}" value="${esc(it.name)}" aria-label="版本名称">
+      <div class="note hmeta">${(getCur()||{}).id===it.id?'<span class="chip ok">当前</span> ':""}${esc(it.count)} 个产品 · 汇率 ${esc(it.params&&it.params.rate)}<br>保存于 ${fmtTime(it.savedAtMs).slice(0,16)}${it.renamedAtMs?` · 改名 ${fmtTime(it.renamedAtMs).slice(5,16)}`:""}</div></td>
+    <td class="hprods">${prodList(it)}</td>
+    <td><div class="hact"><div class="main"><button class="btn sm" data-hact="open" data-id="${esc(it.id)}">打开</button><button class="btn sm primary" data-hact="xlsx" data-id="${esc(it.id)}" title="把这个版本导出成带公式的利润 Excel：一个渠道一张表，尺寸、成本、售价、比例都能改，利润自动重算">导出利润Excel</button></div>
+      <div class="more"><button class="btn sm" data-hact="overwrite" data-id="${esc(it.id)}" title="把当前测算存进这个版本，并把它设为当前版本">用当前覆盖</button><button class="btn sm" data-hact="json" data-id="${esc(it.id)}" title="下载这个版本的 .json 文件，可用来备份或发给别人">导出.json</button><button class="btn sm danger" data-hact="del" data-id="${esc(it.id)}">删除</button></div></div></td>
   </tr>`).join("")}</tbody></table>`;
 }
 
@@ -2175,9 +2193,9 @@ function libChanged(){ const el=document.getElementById("libCount"); if(el) el.t
 function guessSize(name){ const t=String(name||""); let m=t.match(/(\d{2,3}(?:\.\d)?)\s*(?:寸|"|”|''|inch\b|in\b|英寸)/i)||t.match(/(?:^|[^\d.])(\d{2})(?!\d)/); const v=m?+m[1]:NaN; return v>=12&&v<=120?String(v):""; }
 function guessSeries(name){ return String(name||"").replace(/(\d{2,3}(?:\.\d)?)\s*(?:寸|"|”|''|inch\b|in\b|英寸)/ig," ").replace(/(^|[^\d.])(\d{2})(?!\d)/,(m,a,d)=>(+d>=12&&+d<=120?a:m)).replace(/[（(]?(单包|双包|分包|三包|[一二三两]包)[)）]?/g," ").replace(/[\s\-_/·]+$/,"").replace(/^[\s\-_/·]+/,"").replace(/\s{2,}/g," ").trim().replace(/^[（(]([^）)]*)[)）]$/,"$1"); }
 function fillSeriesSize(p){ if(!p.size) p.size=guessSize(p.name)||guessSize(p.key); if(!p.series) p.series=guessSeries(p.name)||"未分系列"; if(!p.status) p.status="在售"; return p; }
-const LIB_FIELDS=["name","key","desc","supplier","category","peak","price","prices","cost","costRmb","costCur","adj","pkgs","qty","img","series","size","color","status","pack","ltlMode","ltlQuote"];
+const LIB_FIELDS=["name","sku","key","desc","supplier","category","peak","price","prices","cost","costRmb","costCur","adj","pkgs","qty","img","series","size","color","status","pack","ltlMode","ltlQuote"];
 function libFromProduct(p,old){ const o=old||{id:"lb"+uid(),createdAt:Date.now()}; for(const k of LIB_FIELDS) if(p[k]!==undefined) o[k]=clone(p[k]); o.updatedAt=Date.now(); return fillSeriesSize(o); }
-const libMatch=p=>(p.libId&&libItems.find(x=>x.id===p.libId))||libItems.find(x=>x.name===p.name&&String(x.series||"")===String(p.series||"")&&String(x.size||"")===String(p.size||""));
+const libMatch=p=>(p.libId&&libItems.find(x=>x.id===p.libId))||(String(p.sku||"").trim()&&libItems.find(x=>String(x.sku||"").trim()===String(p.sku).trim()))||libItems.find(x=>x.name===p.name&&String(x.series||"")===String(p.series||"")&&String(x.size||"")===String(p.size||""));
 function libUpsertList(list){ let add=0, upd=0;
   for(const p of list){ fillSeriesSize(p); let old=libMatch(p); if(old){ libFromProduct(p,old); upd++; } else { old=libFromProduct(p); libItems.push(old); add++; } p.libId=old.id; }
   return {add,upd}; }
@@ -2194,7 +2212,7 @@ function renderLibSrc(){ const S=libSources(), sel=document.getElementById("libS
   const ps=libSrcProducts(); if(libSrcSel===null) libSrcSel=new Set(ps.map((p,i)=>libMatch(p)?null:i).filter(i=>i!==null));
   document.getElementById("libSrcList").innerHTML=!ps.length?`<p class="muted" style="padding:10px">这个来源里没有产品。</p>`:`<table><thead><tr><th></th><th>图片</th><th>品名</th><th>系列</th><th>尺寸</th><th>包裹</th><th>采购成本 $</th><th>Amazon 售价 $</th><th>产品库</th></tr></thead><tbody>${ps.map((p,i)=>{ const inLib=libMatch(p); return `<tr>
     <td class="c"><input type="checkbox" data-libsrc="${i}" ${libSrcSel.has(i)?"checked":""} aria-label="选中 ${esc(p.name)}"></td><td>${p.img?`<span class="pimg"><img data-img="${esc(p.img)}" alt=""></span>`:'<span class="note">无图</span>'}</td>
-    <td>${esc(p.name)}</td><td>${esc(p.series||"")}</td><td class="c">${esc(p.size||"")}</td><td class="c">${p.pkgs?p.pkgs.length:0}</td>
+    <td>${esc(p.name)}${skuTag(p)}</td><td>${esc(p.series||"")}</td><td class="c">${esc(p.size||"")}</td><td class="c">${p.pkgs?p.pkgs.length:0}</td>
     <td class="n">${isFinite(costUSD(p))&&costUSD(p)>0?f2(costUSD(p)):"–"}</td><td class="n">${nz(p.price)>0?f2(nz(p.price)):"–"}</td><td>${inLib?'<span class="chip">已在库（勾上则更新）</span>':'<span class="chip ok">新</span>'}</td></tr>`; }).join("")}</tbody></table>`;
   const b=document.getElementById("btnLibSrcAdd"); b.disabled=!libSrcSel.size; b.textContent=libSrcSel.size?`添加选中的 ${libSrcSel.size} 个到产品库`:"添加选中到产品库"; }
 document.getElementById("libSrc").addEventListener("change",e=>{ libSrcKey=e.target.value; libSrcSel=null; renderLibSrc(); });
@@ -2211,19 +2229,19 @@ const sizeNum=s=>{ const v=parseFloat(s); return isFinite(v)?v:1e9; };
 function libMetric(x,met,si){ if(met==="cost"){ const v=costUSD(x); return {txt:isFinite(v)&&v>0?"$"+f2(v):"–",cls:"n"}; } if(met==="price"){ const v=nz(x.price); return {txt:v>0?"$"+f2(v):"–",cls:"n"}; }
   try{ const r=calcProduct(x), b=breakdown(r,met,si); if(!b||!isFinite(b.margin)) return {txt:"缺数据",cls:"n"}; const tg=nz(P.targetMargin)/100; return {txt:pct(b.margin)+" · "+money(b.profit),cls:b.margin>=tg?"g":b.margin>=0?"y":"r"}; }catch(e){ return {txt:"缺数据",cls:"n"}; } }
 function libFiltered(){ const st=document.getElementById("libStatus").value, q=document.getElementById("libSearch").value.trim().toLowerCase();
-  return libItems.filter(x=>(!st||(x.status||"在售")===st)&&(!q||[x.name,x.series,x.color,x.desc,x.key].some(v=>String(v||"").toLowerCase().includes(q)))); }
+  return libItems.filter(x=>(!st||(x.status||"在售")===st)&&(!q||[x.name,x.sku,x.series,x.color,x.desc,x.key].some(v=>String(v||"").toLowerCase().includes(q)))); }
 function renderS7(){
   const ms=document.getElementById("libMetric"); if(!ms.options.length){ ms.innerHTML=LIB_METRICS().map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join(""); ms.value=P.libMetric||"amz:fbm"; }
   const met=ms.value, si=seaIdx(), L=libFiltered();
   const series=[...new Set(L.map(x=>x.series||"未分系列"))].sort((a,b)=>a.localeCompare(b,"zh")), sizes=[...new Set(L.map(x=>String(x.size||"")))].sort((a,b)=>sizeNum(a)-sizeNum(b));
   const card=x=>{ const m=libMetric(x,met,si), st=x.status||"在售"; return `<div class="mcard${libSel.has(x.id)?" sel":""}"><input type="checkbox" data-libsel="${x.id}" ${libSel.has(x.id)?"checked":""} aria-label="选中 ${esc(x.name)}">${imgBox(x.img,`data-imglib="${x.id}"`,"lg")}
-    <div class="mb"><span class="mn">${esc(x.name)}</span><span class="note">${x.pkgs?x.pkgs.length:0} 包${x.color?" · "+esc(x.color):""} · <span class="st-${st}">${st}</span></span><span class="mm ${m.cls}">${esc(m.txt)}</span></div></div>`; };
+    <div class="mb"><span class="mn">${esc(x.name)}${skuTag(x," ")}</span><span class="note">${x.pkgs?x.pkgs.length:0} 包${x.color?" · "+esc(x.color):""} · <span class="st-${st}">${st}</span></span><span class="mm ${m.cls}">${esc(m.txt)}</span></div></div>`; };
   document.getElementById("libMatrix").innerHTML=!libItems.length?`<p class="muted" style="padding:12px">产品库还是空的。到第 2 步或这里点“把当前测算的产品存入产品库”，或导入报价表后再存入。</p>`
     :!L.length?`<p class="muted" style="padding:12px">没有符合筛选的产品。</p>`
     :`<table class="mx"><thead><tr><th class="mxs">系列 \\ 尺寸</th>${sizes.map(z=>`<th>${z?esc(z)+" 寸":"未填尺寸"}</th>`).join("")}</tr></thead><tbody>${series.map(sr=>`<tr><th class="mxs" scope="row">${esc(sr)}<br><span class="note">${L.filter(x=>(x.series||"未分系列")===sr).length} 个</span></th>${sizes.map(z=>{ const xs=L.filter(x=>(x.series||"未分系列")===sr&&String(x.size||"")===z); return xs.length?`<td>${xs.map(card).join("")}</td>`:`<td class="empty">缺</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
   const stSel=x=>`<select data-libf="${x.id}" data-k="status">${LIB_STATUS.map(v=>`<option ${v===(x.status||"在售")?"selected":""}>${v}</option>`).join("")}</select>`;
-  document.getElementById("libList").innerHTML=!libItems.length?"":`<table><thead><tr><th>图片</th><th>品名</th><th>系列</th><th>尺寸（寸）</th><th>颜色</th><th>状态</th><th>包裹</th><th>采购成本 $</th><th>Amazon 售价 $</th><th>更新时间</th><th></th></tr></thead><tbody>${L.map(x=>`<tr>
-    <td>${imgBox(x.img,`data-imglib="${x.id}"`)}</td><td><input class="wide" data-libf="${x.id}" data-k="name" value="${esc(x.name)}"></td>
+  document.getElementById("libList").innerHTML=!libItems.length?"":`<table><thead><tr><th>图片</th><th>品名</th><th>SKU</th><th>系列</th><th>尺寸（寸）</th><th>颜色</th><th>状态</th><th>包裹</th><th>采购成本 $</th><th>Amazon 售价 $</th><th>更新时间</th><th></th></tr></thead><tbody>${L.map(x=>`<tr>
+    <td>${imgBox(x.img,`data-imglib="${x.id}"`)}</td><td><input class="wide" data-libf="${x.id}" data-k="name" value="${esc(x.name)}"></td><td><input data-libf="${x.id}" data-k="sku" value="${esc(x.sku||"")}" placeholder="—" aria-label="SKU" style="width:110px"></td>
     <td><input data-libf="${x.id}" data-k="series" value="${esc(x.series||"")}" list="libSeriesList" style="width:130px"></td><td><input data-libf="${x.id}" data-k="size" value="${esc(x.size||"")}" style="width:60px"></td>
     <td><input data-libf="${x.id}" data-k="color" value="${esc(x.color||"")}" style="width:90px"></td><td>${stSel(x)}</td><td class="c">${x.pkgs?x.pkgs.length:0}</td>
     <td class="n">${isFinite(costUSD(x))&&costUSD(x)>0?f2(costUSD(x)):"–"}</td><td class="n">${nz(x.price)>0?f2(nz(x.price)):"–"}</td><td class="note">${x.updatedAt?new Date(x.updatedAt).toLocaleDateString():""}</td>
