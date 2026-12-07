@@ -1,5 +1,5 @@
 <title>利润测算台</title>
-<meta name="pc-app-version" content="1.5.13">
+<meta name="pc-app-version" content="1.5.14">
 <meta name="pc-data-schema" content="1">
 <script>
 (()=>{let theme=null;try{const v=localStorage.getItem("pc_theme");if(v==="dark"||v==="light")theme=v;}catch(e){}if(theme)document.documentElement.dataset.theme=theme;})();
@@ -2425,18 +2425,32 @@ async function exportFullBackup(){
 /* The GitHub contents API is fresh within a minute; raw.githubusercontent.com can serve a copy up to 5 minutes old,
    so a check right after a release could miss it. Plain GET, no headers or credentials either way. */
 const PC_API_URL="https://api.github.com/repos/staring9811-prog/tools-release/contents/profit-calculator/index.html?ref=main";
+/* 国内网络常连不上 GitHub，依次试：GitHub 接口 → GitHub 原始文件 → jsDelivr 镜像（同一公开仓库，发布后会刷新镜像缓存）。
+   每个来源单独限时，都失败才报错；全部是普通 GET，不带任何数据或凭据。 */
+const PC_MIRRORS=["https://fastly.jsdelivr.net","https://cdn.jsdelivr.net","https://testingcf.jsdelivr.net"].map(h=>h+"/gh/staring9811-prog/tools-release@main/profit-calculator/index.html");
+async function pcTry(url,signal,ms){
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),ms),stop=()=>c.abort();
+ if(signal){ if(signal.aborted) c.abort(); else signal.addEventListener("abort",stop); }
+ try{ return await fetch(url,{cache:"no-store",credentials:"omit",signal:c.signal}); }
+ finally{ clearTimeout(t); if(signal) signal.removeEventListener("abort",stop); }
+}
 async function fetchLatestHtml(signal){
- try{ const r=await fetch(PC_API_URL+"&t="+Date.now(),{cache:"no-store",credentials:"omit",signal});
-  if(r.ok){ const j=await r.json(); if(j&&j.encoding==="base64"&&j.content){ const bin=atob(String(j.content).replace(/\s/g,"")); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); return new TextDecoder().decode(u); } } }
- catch(e){ if(e&&e.name==="AbortError")throw e; }
- const res=await fetch(PC_RELEASE.url+"?check="+Date.now(),{cache:"no-store",credentials:"omit",signal});
- if(!res.ok)throw Error(res.status===404?"GitHub 返回 404：没找到发布文件，请到 github.com/staring9811-prog/tools-release 手动下载":"GitHub 返回 "+res.status);
- return await res.text(); }
+ const errs=[];
+ try{ const r=await pcTry(PC_API_URL+"&t="+Date.now(),signal,6000);
+  if(r.ok){ const j=await r.json(); if(j&&j.encoding==="base64"&&j.content){ const bin=atob(String(j.content).replace(/\s/g,"")); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); return new TextDecoder().decode(u); } }
+  errs.push("GitHub 接口 "+r.status); }
+ catch(e){ if(signal&&signal.aborted)throw e; errs.push("GitHub 接口连不上"); }
+ for(const [name,url] of [["GitHub",PC_RELEASE.url+"?check="+Date.now()],...PC_MIRRORS.map(u=>["国内镜像",u])]){
+  try{ const r=await pcTry(url,signal,6000); if(r.ok) return await r.text(); errs.push(name+" "+r.status); }
+  catch(e){ if(signal&&signal.aborted)throw e; errs.push(name+"连不上"); }
+ }
+ throw Error("GitHub 和国内镜像都连不上（"+[...new Set(errs)].join("，")+"）。请检查网络，或到 cdn.jsdelivr.net/gh/staring9811-prog/tools-release@main/profit-calculator/index.html 手动下载");
+}
 async function checkSystemUpdate(manual=false){
  if(pcUpdate.busy)return;
  pcUpdate.busy=true;const btn=document.getElementById("btnCheckUpdate");btn.disabled=true;
- if(manual)setUpdateStatus("正在检查 GitHub 正式版本…");
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+ if(manual)setUpdateStatus("正在检查正式版本（GitHub，连不上会自动换国内镜像）…");
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),40000);
  try{
   const remote=parseUpdateDocument(await fetchLatestHtml(controller.signal));pcUpdate.remote=remote;
   try{localStorage.setItem("pc_update_checked",String(Date.now()));}catch(e){}
